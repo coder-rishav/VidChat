@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile - VidChat{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+        <div class="bg-gradient-to-r from-primary to-dark p-6">
+            <h1 class="text-3xl font-bold text-white">
+                <i class="fas fa-user-circle"></i> My Profile
+            </h1>
+        </div>
+
+        <div class="p-6">
+            <div class="flex flex-col md:flex-row gap-6">
+                <div class="flex-shrink-0">
+                    <img src="{{ profile.avatar.url }}" 
+                         alt="{{ user.username }}'s avatar" 
+                         class="w-32 h-32 rounded-full object-cover border-4 border-primary">
+                </div>
+
+                <div class="flex-grow">
+                    <div class="mb-4">
+                        <label class="text-gray-600 text-sm font-semibold">Username</label>
+                        <p class="text-xl font-bold text-gray-800">{{ user.username }}</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="text-gray-600 text-sm font-semibold">Email</label>
+                        <p class="text-gray-800">{{ user.email|default:"Not provided" }}</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="text-gray-600 text-sm font-semibold">Phone Number</label>
+                        <p class="text-gray-800">{{ profile.phone_number|default:"Not provided" }}</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="text-gray-600 text-sm font-semibold">Bio</label>
+                        <p class="text-gray-800">{{ profile.bio|default:"No bio yet" }}</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="text-gray-600 text-sm font-semibold">Status</label>
+                        <p class="text-gray-800">
+                            {% if profile.is_online %}
+                                <span class="text-green-500">
+                                    <i class="fas fa-circle text-xs"></i> Online
+                                </span>
+                            {% else %}
+                                <span class="text-gray-500">
+                                    <i class="fas fa-circle text-xs"></i> Last seen {{ profile.last_seen|timesince }} ago
+                                </span>
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <div class="mt-6">
+                        <a href="{% url 'accounts:edit_profile' %}" 
+                           class="bg-primary text-white px-6 py-2 rounded-lg hover:bg-dark transition inline-block">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

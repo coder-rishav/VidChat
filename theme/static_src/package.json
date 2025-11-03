@@ -1,0 +1,12 @@
+{
+  "name": "theme",
+  "version": "1.0.0",
+  "description": "Tailwind CSS theme for VidChat",
+  "scripts": {
+    "build": "tailwindcss -i ./src/styles.css -o ../static/css/styles.css --minify",
+    "dev": "tailwindcss -i ./src/styles.css -o ../static/css/styles.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}

@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block title %}Call History - VidChat{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+        <div class="bg-gradient-to-r from-primary to-dark p-6">
+            <h1 class="text-3xl font-bold text-white">
+                <i class="fas fa-history"></i> Call History
+            </h1>
+        </div>
+
+        <div class="p-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Outgoing calls -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                        <i class="fas fa-phone-alt text-primary mr-2"></i> Outgoing Calls
+                    </h2>
+                    {% if outgoing_calls %}
+                    <div class="space-y-2">
+                        {% for call in outgoing_calls %}
+                        <div class="border border-gray-200 rounded-lg p-3 hover:shadow-md transition">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <img src="{{ call.receiver.profile.avatar.url }}" 
+                                         alt="{{ call.receiver.username }}" 
+                                         class="w-10 h-10 rounded-full object-cover">
+                                    <div>
+                                        <p class="font-semibold">{{ call.receiver.username }}</p>
+                                        <p class="text-sm text-gray-500">{{ call.started_at|date:"M d, Y H:i" }}</p>
+                                        {% if call.duration %}
+                                        <p class="text-xs text-gray-600">Duration: {{ call.duration }} seconds</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    {% if call.status == 'accepted' %}
+                                    <span class="text-green-500 text-sm">
+                                        <i class="fas fa-check-circle"></i> Accepted
+                                    </span>
+                                    {% elif call.status == 'rejected' %}
+                                    <span class="text-red-500 text-sm">
+                                        <i class="fas fa-times-circle"></i> Rejected
+                                    </span>
+                                    {% elif call.status == 'missed' %}
+                                    <span class="text-yellow-500 text-sm">
+                                        <i class="fas fa-exclamation-circle"></i> Missed
+                                    </span>
+                                    {% elif call.status == 'ended' %}
+                                    <span class="text-gray-500 text-sm">
+                                        <i class="fas fa-phone-slash"></i> Ended
+                                    </span>
+                                    {% else %}
+                                    <span class="text-blue-500 text-sm">
+                                        <i class="fas fa-clock"></i> Pending
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-center text-gray-500 py-8">No outgoing calls yet</p>
+                    {% endif %}
+                </div>
+
+                <!-- Incoming calls -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                        <i class="fas fa-phone-volume text-secondary mr-2"></i> Incoming Calls
+                    </h2>
+                    {% if incoming_calls %}
+                    <div class="space-y-2">
+                        {% for call in incoming_calls %}
+                        <div class="border border-gray-200 rounded-lg p-3 hover:shadow-md transition">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <img src="{{ call.caller.profile.avatar.url }}" 
+                                         alt="{{ call.caller.username }}" 
+                                         class="w-10 h-10 rounded-full object-cover">
+                                    <div>
+                                        <p class="font-semibold">{{ call.caller.username }}</p>
+                                        <p class="text-sm text-gray-500">{{ call.started_at|date:"M d, Y H:i" }}</p>
+                                        {% if call.duration %}
+                                        <p class="text-xs text-gray-600">Duration: {{ call.duration }} seconds</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    {% if call.status == 'accepted' %}
+                                    <span class="text-green-500 text-sm">
+                                        <i class="fas fa-check-circle"></i> Accepted
+                                    </span>
+                                    {% elif call.status == 'rejected' %}
+                                    <span class="text-red-500 text-sm">
+                                        <i class="fas fa-times-circle"></i> Rejected
+                                    </span>
+                                    {% elif call.status == 'missed' %}
+                                    <span class="text-yellow-500 text-sm">
+                                        <i class="fas fa-exclamation-circle"></i> Missed
+                                    </span>
+                                    {% elif call.status == 'ended' %}
+                                    <span class="text-gray-500 text-sm">
+                                        <i class="fas fa-phone-slash"></i> Ended
+                                    </span>
+                                    {% else %}
+                                    <span class="text-blue-500 text-sm">
+                                        <i class="fas fa-clock"></i> Pending
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-center text-gray-500 py-8">No incoming calls yet</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,318 @@
+{% extends 'base.html' %}
+
+{% block title %}Video Call - VidChat{% endblock %}
+
+{% block content %}
+<div class="fixed inset-0 bg-gray-900 flex flex-col">
+    <div class="bg-gray-800 text-white p-4 flex justify-between items-center">
+        <div class="flex items-center space-x-4">
+            {% if is_caller %}
+            <h2 class="text-xl font-semibold">Calling {{ video_call.receiver.username }}...</h2>
+            {% else %}
+            <h2 class="text-xl font-semibold">{{ video_call.caller.username }} is calling...</h2>
+            {% endif %}
+        </div>
+        <div class="text-sm text-gray-300" id="call-duration">00:00</div>
+    </div>
+
+    <div class="flex-grow relative">
+        <!-- Remote video -->
+        <video id="remote-video" 
+               autoplay 
+               playsinline 
+               class="w-full h-full object-cover bg-gray-900"></video>
+
+        <!-- Local video (picture-in-picture) -->
+        <video id="local-video" 
+               autoplay 
+               playsinline 
+               muted 
+               class="absolute top-4 right-4 w-48 h-36 object-cover bg-gray-800 rounded-lg shadow-lg border-2 border-white"></video>
+
+        <!-- Call status overlay -->
+        <div id="call-status" class="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-90">
+            <div class="text-center text-white">
+                <i class="fas fa-phone text-6xl mb-4 animate-pulse"></i>
+                <p id="status-text" class="text-2xl">
+                    {% if is_caller %}Calling...{% else %}Incoming Call{% endif %}
+                </p>
+                {% if not is_caller %}
+                <div class="mt-8 flex gap-4 justify-center">
+                    <button id="accept-call" 
+                            class="bg-green-500 hover:bg-green-600 text-white px-8 py-3 rounded-full text-lg">
+                        <i class="fas fa-phone mr-2"></i> Accept
+                    </button>
+                    <button id="reject-call" 
+                            class="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-full text-lg">
+                        <i class="fas fa-phone-slash mr-2"></i> Reject
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="video-controls">
+        <button id="toggle-video" 
+                class="btn-circle bg-gray-700 hover:bg-gray-600 text-white">
+            <i class="fas fa-video text-xl"></i>
+        </button>
+        <button id="toggle-audio" 
+                class="btn-circle bg-gray-700 hover:bg-gray-600 text-white">
+            <i class="fas fa-microphone text-xl"></i>
+        </button>
+        <button id="end-call" 
+                class="btn-circle bg-red-600 hover:bg-red-700 text-white">
+            <i class="fas fa-phone-slash text-xl"></i>
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const roomId = "{{ room_id }}";
+    const username = "{{ user.username }}";
+    const isCaller = {{ is_caller|lower }};
+    
+    const callSocket = new WebSocket(
+        'ws://' + window.location.host + '/ws/videocall/' + roomId + '/'
+    );
+
+    let localStream;
+    let remoteStream;
+    let peerConnection;
+    const configuration = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+    };
+
+    const localVideo = document.getElementById('local-video');
+    const remoteVideo = document.getElementById('remote-video');
+    const callStatus = document.getElementById('call-status');
+    const statusText = document.getElementById('status-text');
+    const toggleVideoBtn = document.getElementById('toggle-video');
+    const toggleAudioBtn = document.getElementById('toggle-audio');
+    const endCallBtn = document.getElementById('end-call');
+    const callDuration = document.getElementById('call-duration');
+
+    let videoEnabled = true;
+    let audioEnabled = true;
+    let callStartTime;
+    let durationInterval;
+    let callEnded = false; // Flag to prevent multiple end call triggers
+
+    // Initialize media
+    async function initMedia() {
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
+            localVideo.srcObject = localStream;
+
+            if (isCaller) {
+                createPeerConnection();
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                
+                callSocket.send(JSON.stringify({
+                    type: 'offer',
+                    offer: offer,
+                    sender: username
+                }));
+            }
+        } catch (error) {
+            console.error('Error accessing media devices:', error);
+            alert('Could not access camera/microphone');
+        }
+    }
+
+    function createPeerConnection() {
+        peerConnection = new RTCPeerConnection(configuration);
+
+        localStream.getTracks().forEach(track => {
+            peerConnection.addTrack(track, localStream);
+        });
+
+        peerConnection.ontrack = (event) => {
+            if (!remoteStream) {
+                remoteStream = new MediaStream();
+                remoteVideo.srcObject = remoteStream;
+            }
+            remoteStream.addTrack(event.track);
+            callStatus.classList.add('hidden');
+            startCallDuration();
+        };
+
+        peerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+                callSocket.send(JSON.stringify({
+                    type: 'ice-candidate',
+                    candidate: event.candidate,
+                    sender: username
+                }));
+            }
+        };
+
+        peerConnection.onconnectionstatechange = () => {
+            console.log('Connection state:', peerConnection.connectionState);
+            if (!callEnded && (peerConnection.connectionState === 'disconnected' || 
+                peerConnection.connectionState === 'failed')) {
+                handleCallEnd('Connection lost');
+            }
+        };
+    }
+
+    // WebSocket handlers
+    callSocket.onmessage = async function(e) {
+        const data = JSON.parse(e.data);
+
+        if (data.type === 'offer' && !isCaller) {
+            createPeerConnection();
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(data.offer));
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            
+            callSocket.send(JSON.stringify({
+                type: 'answer',
+                answer: answer,
+                sender: username
+            }));
+        } else if (data.type === 'answer' && isCaller) {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+        } else if (data.type === 'ice-candidate') {
+            if (peerConnection) {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+            }
+        } else if (data.type === 'call-accepted') {
+            statusText.textContent = 'Call accepted';
+        } else if (data.type === 'call-rejected') {
+            if (!callEnded) {
+                handleCallEnd('Call was rejected');
+            }
+        } else if (data.type === 'call-ended') {
+            if (!callEnded) {
+                handleCallEnd('Call ended by the other user');
+            }
+        }
+    };
+
+    // WebSocket close handler
+    callSocket.onclose = function(e) {
+        console.log('WebSocket closed:', e);
+        if (!callEnded) {
+            handleCallEnd('Connection closed');
+        }
+    };
+
+    // WebSocket error handler
+    callSocket.onerror = function(e) {
+        console.error('WebSocket error:', e);
+    };
+
+    // Accept call (for receiver)
+    if (!isCaller) {
+        document.getElementById('accept-call').onclick = async function() {
+            await initMedia();
+            callSocket.send(JSON.stringify({ type: 'call-accepted' }));
+            callStatus.classList.add('hidden');
+        };
+
+        document.getElementById('reject-call').onclick = function() {
+            if (!callEnded) {
+                callEnded = true;
+                callSocket.send(JSON.stringify({ type: 'call-rejected' }));
+                cleanupAndRedirect(false); // Don't show alert for user who rejected
+            }
+        };
+    } else {
+        initMedia();
+    }
+
+    // Toggle video
+    toggleVideoBtn.onclick = function() {
+        videoEnabled = !videoEnabled;
+        localStream.getVideoTracks()[0].enabled = videoEnabled;
+        toggleVideoBtn.innerHTML = videoEnabled ? 
+            '<i class="fas fa-video text-xl"></i>' : 
+            '<i class="fas fa-video-slash text-xl"></i>';
+        toggleVideoBtn.classList.toggle('bg-red-600', !videoEnabled);
+    };
+
+    // Toggle audio
+    toggleAudioBtn.onclick = function() {
+        audioEnabled = !audioEnabled;
+        localStream.getAudioTracks()[0].enabled = audioEnabled;
+        toggleAudioBtn.innerHTML = audioEnabled ? 
+            '<i class="fas fa-microphone text-xl"></i>' : 
+            '<i class="fas fa-microphone-slash text-xl"></i>';
+        toggleAudioBtn.classList.toggle('bg-red-600', !audioEnabled);
+    };
+
+    // End call
+    endCallBtn.onclick = function() {
+        if (!callEnded) {
+            callEnded = true;
+            callSocket.send(JSON.stringify({ type: 'call-ended' }));
+            cleanupAndRedirect(false); // Don't show alert for user who ended call
+        }
+    };
+
+    function handleCallEnd(message) {
+        if (!callEnded) {
+            callEnded = true;
+            cleanupAndRedirect(true, message); // Show alert for user who received end signal
+        }
+    }
+
+    function cleanupAndRedirect(showAlert = false, message = 'Call ended') {
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+        if (peerConnection) {
+            peerConnection.close();
+        }
+        
+        clearInterval(durationInterval);
+        
+        if (callSocket) {
+            callSocket.close();
+        }
+        
+        if (showAlert) {
+            alert(message);
+        }
+        
+        window.location.href = '/chat/';
+    }
+
+    function startCallDuration() {
+        callStartTime = Date.now();
+        durationInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - callStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            callDuration.textContent = 
+                String(minutes).padStart(2, '0') + ':' + 
+                String(seconds).padStart(2, '0');
+        }, 1000);
+    }
+
+    // Cleanup on page unload
+    window.onbeforeunload = function() {
+        if (!callEnded && callSocket && callSocket.readyState === WebSocket.OPEN) {
+            callSocket.send(JSON.stringify({ type: 'call-ended' }));
+        }
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+        if (peerConnection) {
+            peerConnection.close();
+        }
+    };
+</script>
+{% endblock %}

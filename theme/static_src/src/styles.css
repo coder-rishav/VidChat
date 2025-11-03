@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles */
+.chat-bubble {
+    @apply rounded-lg px-4 py-2 mb-2 max-w-xs break-words;
+}
+
+.chat-bubble-sent {
+    @apply bg-blue-500 text-white ml-auto;
+}
+
+.chat-bubble-received {
+    @apply bg-gray-200 text-gray-800 mr-auto;
+}
+
+.video-container {
+    @apply relative w-full aspect-video bg-gray-900 rounded-lg overflow-hidden;
+}
+
+.video-controls {
+    @apply absolute bottom-0 left-0 right-0 flex justify-center gap-4 p-4 bg-gradient-to-t from-black/80 to-transparent;
+}
+
+.btn-circle {
+    @apply rounded-full w-12 h-12 flex items-center justify-center transition-all duration-200;
+}
